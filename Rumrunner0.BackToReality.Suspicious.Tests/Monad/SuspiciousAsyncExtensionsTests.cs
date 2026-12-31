@@ -97,6 +97,87 @@ public sealed class SuspiciousAsyncExtensionsTests
 
 	#endregion
 
+	#region ThenTap
+
+	/// <summary>Ensures that the async unit <c>ThenTap</c> runs the effect on any success, lets its failure replace the result, and skips a failure by reference. It covers a unit and a generic effect, on plain and task sources.</summary>
+	[Fact]
+	public async Task ThenTap_Async_RunsEffectOnAnySuccess_Replaces_AndSkipsFailure()
+	{
+		var ok = Suspicious.Ok();
+		var replaced = await ok.ThenTap(static () => Task.FromResult<Suspicious>(Error.Conflict("Entity already exists")));
+
+		Assert.Equal(OutcomeKind.Conflict, replaced.Outcome);
+		Assert.Same(ok, await ok.ThenTap(static () => Task.FromResult(Suspicious.Ok())));
+
+		// An effect that returns a generic result counts the same way; its value is discarded.
+		var error = Error.Unavailable("Storage is down");
+		var replacedByValueEffect = await ok.ThenTap(() => Task.FromResult(Suspicious.Fail<int>(error)));
+
+		Assert.Same(error, replacedByValueEffect.Error);
+		Assert.Same(ok, await ok.ThenTap(static () => Task.FromResult(Suspicious.Ok(42))));
+
+		var invocations = 0;
+		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
+
+		Assert.Same(failure, await failure.ThenTap(() => { invocations++; return Task.FromResult(Suspicious.Ok()); }));
+		Assert.Same(failure, await failure.ThenTap(() => { invocations++; return Task.FromResult(Suspicious.Ok(42)); }));
+		Assert.Equal(0, invocations);
+
+		// Task sources: sync and async effects chain without intermediate awaits, and the source instance survives them all.
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = Suspicious.Success(partial);
+		var chained = await Task.FromResult(kept)
+			.ThenTap(static () => Suspicious.Ok())
+			.ThenTap(static () => Suspicious.Ok(42))
+			.ThenTap(static () => Task.FromResult(Suspicious.Ok()))
+			.ThenTap(static () => Task.FromResult(Suspicious.Ok(42)));
+
+		Assert.Same(kept, chained);
+
+		// A failed effect stops the chain: the next effect never runs.
+		var stopped = await Task.FromResult(ok)
+			.ThenTap(static () => Suspicious.Fail<int>(Error.Conflict("Entity already exists")))
+			.ThenTap(() => { invocations++; return Suspicious.Ok(); });
+
+		Assert.Equal(OutcomeKind.Conflict, stopped.Outcome);
+		Assert.Equal(0, invocations);
+	}
+
+	/// <summary>Ensures that the async unit <c>ThenTap</c> gates the effect with the token, passes the token into a token-receiving effect, and faults on a null product.</summary>
+	[Fact]
+	public async Task ThenTap_Async_GatesWithTheToken_PassesIt_AndFaultsOnNullProduct()
+	{
+		var ok = Suspicious.Ok();
+		var canceled = new CancellationToken(canceled: true);
+		var invocations = 0;
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ok.ThenTap(() => { invocations++; return Task.FromResult(Suspicious.Ok()); }, canceled));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).ThenTap(() => { invocations++; return Suspicious.Ok(42); }, canceled));
+		Assert.Equal(0, invocations);
+
+		// A short-circuiting source never reaches the effect or the token.
+		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
+
+		Assert.Same(failure, await failure.ThenTap(() => { invocations++; return Task.FromResult(Suspicious.Ok()); }, canceled));
+		Assert.Equal(0, invocations);
+
+		using var cts = new CancellationTokenSource();
+		var seen = default(CancellationToken);
+
+		Assert.Same(ok, await ok.ThenTap(ct => { seen = ct; return Task.FromResult(Suspicious.Ok()); }, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		seen = default;
+
+		Assert.Same(ok, await Task.FromResult(ok).ThenTap(ct => { seen = ct; return Task.FromResult(Suspicious.Ok(42)); }, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		await Assert.ThrowsAsync<ArgumentNullException>(() => ok.ThenTap(static () => (Task<Suspicious>)null!));
+		await Assert.ThrowsAsync<ArgumentNullException>(() => ok.ThenTap(static () => Task.FromResult<Suspicious<int>>(null!)));
+	}
+
+	#endregion
+
 	#region Match, Switch and Conversion
 
 	/// <summary>Ensures that the async unit <c>Match</c> and <c>Switch</c> invoke the proper handler.</summary>
@@ -217,6 +298,7 @@ public sealed class SuspiciousAsyncExtensionsTests
 		// Plain-source members: the guards run before the async Core is entered.
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.MapError((Func<Error, Task<Error>>)null!); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Tap((Func<Task>)null!); });
+		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.ThenTap((Func<Task<Suspicious>>)null!); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Match((Func<Task<string>>)null!, static _ => Task.FromResult("error")); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Switch((Func<Task>)null!, static _ => Task.CompletedTask); });
 

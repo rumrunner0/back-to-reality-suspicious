@@ -202,6 +202,61 @@ public sealed class SuspiciousTests
 		Assert.Equal(1, observed);
 	}
 
+	/// <summary>Ensures that <c>ThenTap</c> runs the effect on any success, lets its failure replace the result, discards its success, and skips a failure by reference.</summary>
+	[Fact]
+	public void ThenTap_RunsEffectOnAnySuccess_ReplacesOnEffectFailure_AndSkipsFailure()
+	{
+		var ok = Suspicious.Ok();
+		var replaced = ok.ThenTap(static () => Suspicious.Fail(Error.Conflict("Entity already exists")));
+
+		Assert.Equal(OutcomeKind.Conflict, replaced.Outcome);
+		Assert.Same(ok, ok.ThenTap(Suspicious.Ok));
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+
+		Assert.Same(ok, ok.ThenTap(() => Suspicious.Success(partial)));
+		Assert.Throws<ArgumentNullException>(() => ok.ThenTap(static () => (Suspicious)null!));
+
+		// The source instance flows through, so its own success kind is preserved (unlike Then).
+		var kept = Suspicious.Success(partial);
+
+		Assert.Same(kept, kept.ThenTap(Suspicious.Ok));
+
+		var invocations = 0;
+		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
+
+		Assert.Same(failure, failure.ThenTap(Suspicious.Ok));
+		Assert.Same(failure, failure.ThenTap(() => { invocations++; return Suspicious.Ok(); }));
+		Assert.Equal(0, invocations);
+	}
+
+	/// <summary>Ensures that <c>ThenTap</c> counts an effect that returns a generic result the same way. Its failure replaces the result, and its success is discarded together with its value.</summary>
+	[Fact]
+	public void ThenTap_WithValueEffect_ReplacesOnEffectFailure_AndDiscardsTheValue()
+	{
+		var ok = Suspicious.Ok();
+		var error = Error.Unavailable("Storage is down");
+		var replaced = ok.ThenTap(() => Suspicious.Fail<int>(error));
+
+		Assert.True(replaced.IsFailure);
+		Assert.Same(error, replaced.Error);
+
+		Assert.Same(ok, ok.ThenTap(static () => Suspicious.Ok(42)));
+		Assert.Same(ok, ok.ThenTap(static () => Suspicious.NoValue<int>()));
+		Assert.Throws<ArgumentNullException>(() => ok.ThenTap(static () => (Suspicious<int>)null!));
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = Suspicious.Success(partial);
+
+		Assert.Same(kept, kept.ThenTap(static () => Suspicious.Ok(42)));
+
+		var invocations = 0;
+		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
+
+		Assert.Same(failure, failure.ThenTap(() => { invocations++; return Suspicious.Ok(42); }));
+		Assert.Equal(0, invocations);
+	}
+
 	/// <summary>Ensures that <c>TapError</c> observes only a failure and flows the instance through.</summary>
 	[Fact]
 	public void TapError_ObservesOnlyFailure()

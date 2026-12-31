@@ -95,7 +95,7 @@ var display = this.Find(userId).Map(user => user.Name).GetValueOr("guest");
 ```
 
 ### Chaining results
-`Then` is the short-circuiting bind and `Map` is the value transform; `MapError` rewrites or enriches the failure side while successes pass through untouched. On the generic type the binder and the mapper run only when a value is present, and both a failure and a valueless success are propagated unchanged (fail-fast). On the unit type the binder runs on any success: rails gate execution, kinds never dispatch, so a non-`ok` success kind is consumed by the chain (the binder's outcome wins), while `MapError` and `Tap` return a success unchanged, kind included. `Then` bridges both types in every direction: unit to unit, unit to generic, and generic to unit.
+`Then` is the short-circuiting bind and `Map` is the value transform; `MapError` rewrites or enriches the failure side while successes pass through untouched. On the generic type the binder and the mapper run only when a value is present, and both a failure and a valueless success are propagated unchanged (fail-fast). On the unit type the binder runs on any success: rails gate execution, kinds never dispatch, so a non-`ok` success kind is consumed by the chain (the binder's outcome wins), while `MapError`, `Tap` and `ThenTap` return a success unchanged, kind included. `Then` bridges both types in every direction: unit to unit, unit to generic, and generic to unit.
 
 ```csharp
 using Rumrunner0.BackToReality.Suspicious.Monad;
@@ -123,6 +123,8 @@ var summary =
 
 ### Side effects
 `Tap` observes a success (on the generic type, the value) and `TapError` observes the error of a failure; the instance flows through by reference, success kind included. The result-returning `Tap` overload is the veto flavor: the effect's failure replaces the result, while the effect's success (and its kind) is discarded. Overload resolution routes result-returning lambdas to the veto flavor by design, because a result that would be ignored is a result that should count. Effects that produce `null` throw, and effect exceptions propagate; `Tap` never catches.
+
+`ThenTap` is a step of the main flow that keeps the result. The effect returns a result of its own, a unit one or a generic one: its failure replaces the result, and on its success the source flows through by reference, while whatever the effect produced (its success kind, its value) is discarded. The name says both halves: `Then`, the step counts; `Tap`, the result stays. The effect runs where a `Then` binder would: on any success of the unit type, only on a value of the generic type.
 
 ```csharp
 using Rumrunner0.BackToReality.Suspicious.Monad;

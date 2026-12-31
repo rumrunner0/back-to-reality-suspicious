@@ -323,6 +323,60 @@ public sealed class SuspiciousOfTValueTests
 		Assert.Equal(1, observed);
 	}
 
+	/// <summary>Ensures that <c>ThenTap</c> runs the effect only on a value, lets its failure replace the result, discards its success, and skips valueless results by reference.</summary>
+	[Fact]
+	public void ThenTap_RunsEffectOnlyOnValue_ReplacesOnEffectFailure_AndSkipsValuelessResults()
+	{
+		var ok = Suspicious.Ok(42);
+		var replaced = ok.ThenTap(static _ => Suspicious.Fail(Error.Unavailable("Storage is down")));
+
+		Assert.Equal(OutcomeKind.Unavailable, replaced.Outcome);
+		Assert.Same(ok, ok.ThenTap(static _ => Suspicious.Ok()));
+		Assert.Throws<ArgumentNullException>(() => ok.ThenTap(static _ => (Suspicious)null!));
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = Suspicious.Success(partial, 7).ThenTap(static _ => Suspicious.Ok());
+
+		Assert.Equal(partial, kept.Outcome);
+
+		var miss = Suspicious.NoValue<int>();
+		var failure = Suspicious.Fail<int>(Error.Invalid("Value is out of range"));
+
+		Assert.Same(miss, miss.ThenTap(static _ => Suspicious.Fail(Error.Invalid("Never runs"))));
+		Assert.Same(failure, failure.ThenTap(static _ => Suspicious.Fail(Error.Invalid("Never runs"))));
+	}
+
+	/// <summary>Ensures that <c>ThenTap</c> counts an effect that returns a generic result the same way. The chain keeps ITS value, and the effect's value is discarded.</summary>
+	[Fact]
+	public void ThenTap_WithValueEffect_KeepsTheChainValue_AndReplacesOnEffectFailure()
+	{
+		var seen = 0;
+		var ok = Suspicious.Ok(42);
+
+		Assert.Same(ok, ok.ThenTap(value => { seen = value; return Suspicious.Ok("stored"); }));
+		Assert.Equal(42, seen);
+		Assert.Same(ok, ok.ThenTap(static _ => Suspicious.NoValue<string>()));
+
+		var error = Error.Unavailable("Storage is down");
+		var replaced = ok.ThenTap(_ => Suspicious.Fail<string>(error));
+
+		Assert.False(replaced.HasValue);
+		Assert.Same(error, replaced.Error);
+		Assert.Throws<ArgumentNullException>(() => ok.ThenTap(static _ => (Suspicious<string>)null!));
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = Suspicious.Success(partial, 7).ThenTap(static _ => Suspicious.Ok("stored"));
+
+		Assert.Equal(partial, kept.Outcome);
+		Assert.Equal(7, kept.Value);
+
+		var miss = Suspicious.NoValue<int>();
+		var failure = Suspicious.Fail<int>(Error.Invalid("Value is out of range"));
+
+		Assert.Same(miss, miss.ThenTap(static _ => Suspicious.Fail<string>(Error.Invalid("Never runs"))));
+		Assert.Same(failure, failure.ThenTap(static _ => Suspicious.Fail<string>(Error.Invalid("Never runs"))));
+	}
+
 	/// <summary>Ensures that <c>TapError</c> observes only a failure and flows the instance through.</summary>
 	[Fact]
 	public void TapError_ObservesOnlyFailure()

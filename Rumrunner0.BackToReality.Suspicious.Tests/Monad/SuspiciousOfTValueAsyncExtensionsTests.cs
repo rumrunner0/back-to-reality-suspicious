@@ -157,6 +157,92 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 	#endregion
 
+	#region ThenTap
+
+	/// <summary>Ensures that the async <c>ThenTap</c> runs the effect only on a value, lets its failure replace the result, and preserves the instance otherwise. It covers a unit and a generic effect, on plain and task sources.</summary>
+	[Fact]
+	public async Task ThenTap_Async_RunsEffectOnlyOnValue_Replaces_AndPreservesInstance()
+	{
+		var ok = Suspicious.Ok(42);
+		var replaced = await ok.ThenTap(static _ => Task.FromResult<Suspicious>(Error.Unavailable("Storage is down")));
+
+		Assert.Equal(OutcomeKind.Unavailable, replaced.Outcome);
+		Assert.Same(ok, await ok.ThenTap(static _ => Task.FromResult(Suspicious.Ok())));
+
+		// An effect that returns a generic result counts the same way; the chain keeps ITS value.
+		var error = Error.Conflict("Entity already exists");
+		var replacedByValueEffect = await ok.ThenTap(_ => Task.FromResult(Suspicious.Fail<string>(error)));
+
+		Assert.False(replacedByValueEffect.HasValue);
+		Assert.Same(error, replacedByValueEffect.Error);
+		Assert.Same(ok, await ok.ThenTap(static _ => Task.FromResult(Suspicious.Ok("stored"))));
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = await Suspicious.Success(partial, 7).ThenTap(static _ => Task.FromResult(Suspicious.Ok("stored")));
+
+		Assert.Equal(partial, kept.Outcome);
+		Assert.Equal(7, kept.Value);
+
+		var invocations = 0;
+		var miss = Suspicious.NoValue<int>();
+
+		Assert.Same(miss, await miss.ThenTap(_ => { invocations++; return Task.FromResult(Suspicious.Ok()); }));
+		Assert.Same(miss, await miss.ThenTap(_ => { invocations++; return Task.FromResult(Suspicious.Ok("stored")); }));
+		Assert.Equal(0, invocations);
+
+		// Task sources: sync and async effects chain without intermediate awaits, and the source instance survives them all.
+		var chained = await Task.FromResult(ok)
+			.ThenTap(static _ => Suspicious.Ok())
+			.ThenTap(static _ => Suspicious.Ok("stored"))
+			.ThenTap(static _ => Task.FromResult(Suspicious.Ok()))
+			.ThenTap(static _ => Task.FromResult(Suspicious.Ok("stored")));
+
+		Assert.Same(ok, chained);
+
+		// A failed effect stops the chain: the next effect never runs.
+		var stopped = await Task.FromResult(ok)
+			.ThenTap(static _ => Task.FromResult(Suspicious.Fail<string>(Error.Unavailable("Storage is down"))))
+			.ThenTap(_ => { invocations++; return Suspicious.Ok(); });
+
+		Assert.Equal(OutcomeKind.Unavailable, stopped.Outcome);
+		Assert.Equal(0, invocations);
+	}
+
+	/// <summary>Ensures that the async <c>ThenTap</c> gates the effect with the token, passes the token into a token-receiving effect, and faults on a null product.</summary>
+	[Fact]
+	public async Task ThenTap_Async_GatesWithTheToken_PassesIt_AndFaultsOnNullProduct()
+	{
+		var ok = Suspicious.Ok(42);
+		var canceled = new CancellationToken(canceled: true);
+		var invocations = 0;
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ok.ThenTap(_ => { invocations++; return Task.FromResult(Suspicious.Ok()); }, canceled));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).ThenTap(_ => { invocations++; return Suspicious.Ok("stored"); }, canceled));
+		Assert.Equal(0, invocations);
+
+		// A short-circuiting result never reaches the effect or the token.
+		var miss = Suspicious.NoValue<int>();
+
+		Assert.Same(miss, await miss.ThenTap(_ => { invocations++; return Task.FromResult(Suspicious.Ok()); }, canceled));
+		Assert.Equal(0, invocations);
+
+		using var cts = new CancellationTokenSource();
+		var seen = default(CancellationToken);
+
+		Assert.Same(ok, await ok.ThenTap((_, ct) => { seen = ct; return Task.FromResult(Suspicious.Ok()); }, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		seen = default;
+
+		Assert.Same(ok, await Task.FromResult(ok).ThenTap((_, ct) => { seen = ct; return Task.FromResult(Suspicious.Ok("stored")); }, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		await Assert.ThrowsAsync<ArgumentNullException>(() => ok.ThenTap(static _ => (Task<Suspicious>)null!));
+		await Assert.ThrowsAsync<ArgumentNullException>(() => ok.ThenTap(static _ => Task.FromResult<Suspicious<string>>(null!)));
+	}
+
+	#endregion
+
 	#region Match and Switch
 
 	/// <summary>Ensures that the async two-way <c>Match</c> handles a value and an error, and throws on an undeclared no-value success.</summary>
@@ -294,6 +380,7 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Map((Func<int, Task<string>>)null!, CancellationToken.None); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.MapError((Func<Error, Task<Error>>)null!); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Tap((Func<int, Task>)null!); });
+		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.ThenTap((Func<int, Task<Suspicious>>)null!); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.TapError((Func<Error, Task>)null!); });
 		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Match((Func<int, Task<string>>)null!, static _ => Task.FromResult("error")); });
 
