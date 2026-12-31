@@ -40,7 +40,7 @@ Not chosen: keeping the guards for good (a wrong `Tap` would never compile, at t
 
 1. A consumer that already carries its own copy of `ThenTap` and of the guards finishes and commits its side. This step is outside this repository. Done 2026-12-30.
 2. Here: the work below, then a release. The work is written and committed (2026-12-31, `Added the ThenTap family` and `Turned the veto Tap into guards`) and released (2026-12-31, `0.15.0`). Done 2026-12-31.
-3. The packages that depend on this one are released against the new version, before the applications move.
+3. The packages that depend on this one are released against the new version, before the applications move. Done 2026-12-31.
 4. The consumers bump. A consumer that carried its own copy deletes it; its calls do not change, because `ThenTap` and the guards then come from this package.
 5. Here: the next release deletes the guards, once the consumers have moved.
 
