@@ -396,6 +396,61 @@ public sealed class SuspiciousOfTValueTests
 		Assert.Same(failure.Error, mapped.Error!.Cause);
 	}
 
+	/// <summary>Ensures that <c>Require</c> turns any success without a value into a failure with the given error, and lets a value and a failure flow through by reference.</summary>
+	[Fact]
+	public void Require_TurnsValuelessSuccessIntoFailure_AndKeepsValueAndFailure()
+	{
+		var error = Error.NoValue("User is required");
+		var required = Suspicious.NoValue<int>().Require(error);
+
+		Assert.True(required.IsFailure);
+		Assert.Same(error, required.Error);
+
+		// ANY valueless success is replaced, whatever its kind.
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+
+		Assert.Same(error, Suspicious.Success<int>(partial).Require(error).Error);
+
+		var ok = Suspicious.Ok(42);
+		var kept = Suspicious.Success(partial, 7);
+		var failure = Suspicious.Fail<int>(Error.Invalid("Value is out of range"));
+
+		Assert.Same(ok, ok.Require(error));
+		Assert.Same(kept, kept.Require(error));
+		Assert.Same(failure, failure.Require(error));
+		Assert.ThrowsAny<ArgumentException>(() => ok.Require(null!));
+	}
+
+	/// <summary>Ensures that <c>Ensure</c> checks the rule only on a value, turns a broken rule into a failure with the given error, and keeps the instance when the rule holds.</summary>
+	[Fact]
+	public void Ensure_ChecksRuleOnlyOnValue_FailsOnBrokenRule_AndKeepsInstance()
+	{
+		var error = Error.Invalid("Must be at least 18");
+		var ok = Suspicious.Ok(42);
+
+		Assert.Same(ok, ok.Ensure(static age => age >= 18, error));
+
+		var broken = Suspicious.Ok(7).Ensure(static age => age >= 18, error);
+
+		Assert.False(broken.HasValue);
+		Assert.Same(error, broken.Error);
+
+		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
+		var kept = Suspicious.Success(partial, 42);
+
+		Assert.Same(kept, kept.Ensure(static age => age >= 18, error));
+
+		var invocations = 0;
+		var miss = Suspicious.NoValue<int>();
+		var failure = Suspicious.Fail<int>(Error.Unavailable("Storage is down"));
+
+		Assert.Same(miss, miss.Ensure(_ => { invocations++; return false; }, error));
+		Assert.Same(failure, failure.Ensure(_ => { invocations++; return false; }, error));
+		Assert.Equal(0, invocations);
+		Assert.ThrowsAny<ArgumentException>(() => ok.Ensure((Func<int, bool>)null!, error));
+		Assert.ThrowsAny<ArgumentException>(() => ok.Ensure(static _ => true, null!));
+	}
+
 	/// <summary>Ensures that <c>AsUnit</c> drops the value axis and keeps the outcome and the error.</summary>
 	[Fact]
 	public void AsUnit_DropsValueAxis()

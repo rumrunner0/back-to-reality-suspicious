@@ -233,6 +233,88 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 	#endregion
 
+	#region Require and Ensure
+
+	/// <summary>Ensures that the task-source <c>Require</c> turns a success without a value into a failure with the given error, keeps a value by reference, and honors the token.</summary>
+	[Fact]
+	public async Task Require_OnTask_TurnsValuelessSuccessIntoFailure_AndKeepsValue()
+	{
+		var error = Error.NoValue("User is required");
+		var required = await Task.FromResult(Suspicious.NoValue<int>()).Require(error);
+
+		Assert.Same(error, required.Error);
+
+		var ok = Suspicious.Ok(42);
+
+		Assert.Same(ok, await Task.FromResult(ok).Require(error));
+
+		var canceled = new CancellationToken(canceled: true);
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).Require(error, canceled));
+		Assert.ThrowsAny<ArgumentException>(() => { _ = Task.FromResult(ok).Require(null!); });
+	}
+
+	/// <summary>Ensures that the async <c>Ensure</c> checks sync and async rules on plain and task sources, fails on a broken rule, and keeps the instance when the rule holds.</summary>
+	[Fact]
+	public async Task Ensure_Async_ChecksRule_FailsOnBrokenRule_AndKeepsInstance()
+	{
+		var error = Error.Invalid("Must be at least 18");
+		var ok = Suspicious.Ok(42);
+
+		Assert.Same(ok, await ok.Ensure(static age => Task.FromResult(age >= 18), error));
+		Assert.Same(ok, await Task.FromResult(ok).Ensure(static age => age >= 18, error));
+		Assert.Same(ok, await Task.FromResult(ok).Ensure(static age => Task.FromResult(age >= 18), error));
+
+		var young = Suspicious.Ok(7);
+
+		Assert.Same(error, (await young.Ensure(static age => Task.FromResult(age >= 18), error)).Error);
+		Assert.Same(error, (await Task.FromResult(young).Ensure(static age => age >= 18, error)).Error);
+		Assert.Same(error, (await Task.FromResult(young).Ensure(static age => Task.FromResult(age >= 18), error)).Error);
+
+		var invocations = 0;
+		var miss = Suspicious.NoValue<int>();
+
+		Assert.Same(miss, await miss.Ensure(_ => { invocations++; return Task.FromResult(false); }, error));
+		Assert.Same(miss, await Task.FromResult(miss).Ensure(_ => { invocations++; return false; }, error));
+		Assert.Equal(0, invocations);
+	}
+
+	/// <summary>Ensures that the async <c>Ensure</c> gates the rule with the token, passes the token into a token-receiving rule, and faults on a null product.</summary>
+	[Fact]
+	public async Task Ensure_Async_GatesWithTheToken_PassesIt_AndFaultsOnNullProduct()
+	{
+		var error = Error.Invalid("Must be at least 18");
+		var ok = Suspicious.Ok(42);
+		var canceled = new CancellationToken(canceled: true);
+		var invocations = 0;
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ok.Ensure(_ => { invocations++; return Task.FromResult(true); }, error, canceled));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).Ensure(_ => { invocations++; return true; }, error, canceled));
+		Assert.Equal(0, invocations);
+
+		// A short-circuiting result never reaches the rule or the token.
+		var miss = Suspicious.NoValue<int>();
+
+		Assert.Same(miss, await miss.Ensure(_ => { invocations++; return Task.FromResult(true); }, error, canceled));
+		Assert.Equal(0, invocations);
+
+		using var cts = new CancellationTokenSource();
+		var seen = default(CancellationToken);
+
+		Assert.Same(ok, await ok.Ensure((_, ct) => { seen = ct; return Task.FromResult(true); }, error, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		seen = default;
+
+		Assert.Same(ok, await Task.FromResult(ok).Ensure((_, ct) => { seen = ct; return Task.FromResult(true); }, error, cts.Token));
+		Assert.Equal(cts.Token, seen);
+
+		Assert.ThrowsAny<ArgumentException>(() => { _ = ok.Ensure((Func<int, Task<bool>>)null!, error); });
+		await Assert.ThrowsAsync<ArgumentNullException>(() => ok.Ensure(static _ => (Task<bool>)null!, error));
+	}
+
+	#endregion
+
 	#region Match and Switch
 
 	/// <summary>Ensures that the async two-way <c>Match</c> handles a value and an error, and throws on an undeclared no-value success.</summary>

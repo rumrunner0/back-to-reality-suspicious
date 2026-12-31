@@ -35,6 +35,11 @@ internal static class ChainingResults
 
 		// ...and a value chains into a void-like step.
 		Console.WriteLine(ParseAge("30").Then(static age => age >= 21 ? Suspicious.Ok() : Error.Invalid("Must be at least 21")));
+
+		// Ensure checks a plain rule about the value and keeps the value.
+		// A broken rule becomes the given failure.
+		Console.WriteLine(ParseAge("30").Ensure(static age => age >= 21, Error.Invalid("Must be at least 21")));
+		Console.WriteLine(ParseAge("19").Ensure(static age => age >= 21, Error.Invalid("Must be at least 21")));
 	}
 
 	/// <summary>Parses an age.</summary>

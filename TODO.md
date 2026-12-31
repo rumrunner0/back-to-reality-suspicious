@@ -71,3 +71,26 @@ Until step 4 a consumer's own guards stay, because until then they are the only 
 ### On a version without `ThenTap`
 
 A consumer that needs the step that counts with a value writes it by hand, as a `Then` that hands the value back. The last link depends on the effect: `.Then(v => Effect(v).Map(_ => v))` for an effect with a value, `.Then(v => Effect(v).Then(() => Suspicious.Ok(v)))` for an effect without one, because a result without a value has nothing to map. Ending the effect with `AsUnit()` inside the veto `Tap` works too.
+
+## `Require` and `Ensure`
+
+Decided and written 2026-12-31, not released yet.
+
+Two links that a consumer carried as its own copy move here, with the forms a family of this package needs.
+
+- `Require(error)` turns a success without a value into a failure with the given error. A producer answers a miss as a success when it cannot know what absence means, and the consumer says here that a value must be present.
+- `Ensure(rule, error)` checks a plain rule about the value. A broken rule becomes a failure with the given error, and a rule that holds lets the instance through.
+
+### The decisions (2026-12-31, the owner's)
+
+- The forms cover the sources with a value only. `Require` has two, on a plain result and on a task of one. `Ensure` has six, on the same two sources with a sync rule, an async rule and an async rule that receives the token. A unit result has no value to require or to check, so it gets neither.
+- The task-source forms take the optional trailing token like every task-source member, also where the form itself does no work a token could stop.
+- The error is a ready `Error`, as the consumer's copy had it. There is no factory form and no default error.
+- They are two families, `Monad/Require/` and `Monad/Ensure/`.
+
+### The work
+
+- [x] Write the two families: `SuspiciousOfTValueRequireExtensions`, `SuspiciousOfTValueAsyncRequireExtensions`, `SuspiciousOfTValueEnsureExtensions` and `SuspiciousOfTValueAsyncEnsureExtensions`. Done 2026-12-31. Checked against the consumer's own forms in 50 comparisons (every state of the source, a rule that holds and one that is broken, every form): no difference.
+- [x] Tests: two for the plain result (`Require_TurnsValuelessSuccessIntoFailure_AndKeepsValueAndFailure`, `Ensure_ChecksRuleOnlyOnValue_FailsOnBrokenRule_AndKeepsInstance`) and three for the task and async forms, the token and the `null` rule among them. Done 2026-12-31.
+- [x] `README.md` ("Chaining results"), `CLAUDE.md` (the surface, the folders, a gotcha, the absent list) and two lines of the Essentials demo (`MissOnEitherRail`, `ChainingResults`). Done 2026-12-31.
+- [ ] Release, with the `/release` skill.

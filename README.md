@@ -121,6 +121,14 @@ var summary =
 	select $"{user.Name}: {orders.Count} order(s)";
 ```
 
+`Require` and `Ensure` turn a success into a failure on the consumer's terms. Both exist for the generic type only and take a ready `Error`. `Require(error)` turns a success without a value into a failure: the producer answered a miss as a success, and the consumer decides that here a value must be present. `Ensure(rule, error)` checks a plain rule about the value: a broken rule becomes a failure, and when the rule holds the instance flows through unchanged, success kind included. The rule runs only when a value is present.
+
+```csharp
+var adult = this.Find(userId)
+	.Require(Error.NoValue($"User {userId} is required"))               // A miss is a failure here.
+	.Ensure(user => user.Age >= 18, Error.Invalid("Must be an adult")); // A plain rule about the value.
+```
+
 ### Side effects
 A chain often needs its result again after an effect. Two combinators keep it, and they differ in whether the effect counts.
 

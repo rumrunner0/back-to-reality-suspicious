@@ -35,6 +35,10 @@ internal static class MissOnEitherRail
 		Console.WriteLine($"Success rail: Is(NoValue) = {successRail.Is(OutcomeKind.NoValue)}, IsSuccess = {successRail.IsSuccess}");
 		Console.WriteLine($"Failure rail: Is(NoValue) = {failureRail.Is(OutcomeKind.NoValue)}, IsSuccess = {failureRail.IsSuccess}");
 
+		// The consumer can decide too. The producer answered the miss as a success,
+		// and Require turns it into a failure where a value must be present.
+		Console.WriteLine(Find(missingId).Require(Error.NoValue($"User {missingId} is required here")));
+
 		// The three-way Match is total — it has a lane for the valueless success.
 		// (The two-way overload THROWS on it, by contract: use it only where a miss can't occur.)
 		var text = successRail.Match
