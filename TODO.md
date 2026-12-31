@@ -4,7 +4,7 @@ The order of work for this package and the changes that are decided but not writ
 
 ## `ThenTap`: a name of its own for the step that counts
 
-Decided 2026-12-29, written 2026-12-30, committed 2026-12-31, not released yet.
+Decided 2026-12-29, written 2026-12-30, committed and released 2026-12-31 (`0.15.0`).
 
 ### The problem
 
@@ -28,7 +28,7 @@ A name of its own turns a missing overload into a compile error instead of a sil
 
 ### The guards live for one release (decided 2026-12-31)
 
-The guards ship with the release that gives `Tap` its new meaning, and the release after it deletes them, all of them.
+The guards ship with the release that gives `Tap` its new meaning, `0.15.0`, and the release after it deletes them, all of them.
 
 In that one release they do what a plain removal cannot. Code written for the earlier meaning, a `Tap` with an effect that returns the unit `Suspicious`, fails to compile and is told to use `ThenTap`; without them the same call would compile against the observing overload and silently stop counting. So the release that changes what `Tap` means is the one that says so.
 
@@ -39,7 +39,7 @@ Not chosen: keeping the guards for good (a wrong `Tap` would never compile, at t
 ### The order (agreed 2026-12-30, the fifth step 2026-12-31)
 
 1. A consumer that already carries its own copy of `ThenTap` and of the guards finishes and commits its side. This step is outside this repository. Done 2026-12-30.
-2. Here: the work below, then a release. The work is written and committed (2026-12-31, `Added the ThenTap family` and `Turned the veto Tap into guards`); the release is still to do.
+2. Here: the work below, then a release. The work is written and committed (2026-12-31, `Added the ThenTap family` and `Turned the veto Tap into guards`) and released (2026-12-31, `0.15.0`). Done 2026-12-31.
 3. The packages that depend on this one are released against the new version, before the applications move.
 4. The consumers bump. A consumer that carried its own copy deletes it; its calls do not change, because `ThenTap` and the guards then come from this package.
 5. Here: the next release deletes the guards, once the consumers have moved.
@@ -61,8 +61,8 @@ Until step 4 a consumer's own guards stay, because until then they are the only 
 - [x] The second type parameter is named `TEffectValue` in the trial code; confirm the name. Confirmed by the owner on 2026-12-30.
 - [x] Rephrase the doc comments this work wrote so that no en dash, em dash or colon carries a sentence (asked by the owner on 2026-12-31; semicolons stay, a summary stays on one line). Done 2026-12-31 for the `ThenTap` family, the guards, their tests and the doc lines this work changed in older files; the message of the guards follows the same rule. The rule is in `CLAUDE.md`, "Code style".
 - [ ] Rephrase the older doc comments of the package the same way, as a change of its own, if the owner asks for it: about 500 lines in the library, the tests and the demo carry a dash, a colon or a semicolon as structure.
-- [ ] Release, with the `/release` skill.
-- [ ] Delete the guards in the release after that one, once the consumers have moved (decided 2026-12-31, see "The guards live for one release").
+- [x] Release, with the `/release` skill. Done 2026-12-31: `0.15.0` is published, with the guards in it. Checked the same day: the version restores from the public feed, its assembly is byte for byte the one packed at the release commit, `ThenTap` works from it and a wrong `Tap` is refused.
+- [ ] Delete the guards in the release after `0.15.0`, once the consumers have moved (decided 2026-12-31, see "The guards live for one release").
   - What goes: the four `Suspicious…TapGuardExtensions` files in `Monad/Tap/`, and the test class `SuspiciousTapGuardExtensionsTests`.
   - What is reworded, because it speaks of the guards: the transition sentences of "Side effects" in `README.md`; in `CLAUDE.md`, the guards gotcha, the words about the guards in the code style bullet on the family folders, and the last sentence of the gotcha about choosing the combinator; the last sentence of the remarks of the four `Tap` classes.
   - What stays true and is said in their place: `Tap` ignores whatever its effect returns, a result included.
