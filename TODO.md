@@ -76,7 +76,7 @@ A consumer that needs the step that counts with a value writes it by hand, as a 
 
 ## `Require` and `Ensure`
 
-Decided and written 2026-12-31, not released yet.
+Decided, written and released 2026-12-31 (`0.16.0`).
 
 Two links that a consumer carried as its own copy move here, with the forms a family of this package needs.
 
@@ -95,4 +95,4 @@ Two links that a consumer carried as its own copy move here, with the forms a fa
 - [x] Write the two families: `SuspiciousOfTValueRequireExtensions`, `SuspiciousOfTValueAsyncRequireExtensions`, `SuspiciousOfTValueEnsureExtensions` and `SuspiciousOfTValueAsyncEnsureExtensions`. Done 2026-12-31. Checked against the consumer's own forms in 50 comparisons (every state of the source, a rule that holds and one that is broken, every form): no difference.
 - [x] Tests: two for the plain result (`Require_TurnsValuelessSuccessIntoFailure_AndKeepsValueAndFailure`, `Ensure_ChecksRuleOnlyOnValue_FailsOnBrokenRule_AndKeepsInstance`) and three for the task and async forms, the token and the `null` rule among them. Done 2026-12-31.
 - [x] `README.md` ("Chaining results"), `CLAUDE.md` (the surface, the folders, a gotcha, the absent list) and two lines of the Essentials demo (`MissOnEitherRail`, `ChainingResults`). Done 2026-12-31.
-- [ ] Release, with the `/release` skill.
+- [x] Release, with the `/release` skill. Done 2026-12-31: `0.16.0` is published, with `Require` and `Ensure` in it and without the guards.
