@@ -136,7 +136,7 @@ A chain often needs its result again after an effect. Two combinators keep it, a
 
 `ThenTap` is a step of the main flow that keeps the result. The effect returns a result of its own, a unit one or a generic one: its failure replaces the result, and on its success the source flows through by reference, while whatever the effect produced (its success kind, its value) is discarded. The name says both halves: `Then`, the step counts; `Tap`, the result stays. The effect runs where a `Then` binder would: on any success of the unit type, only on a value of the generic type.
 
-`Tap` ignores whatever its effect returns, a result included, so an effect whose failure must stop the chain belongs in `ThenTap`. For the transition from earlier versions, where a `Tap` with a unit-result effect counted, this release refuses a result-returning effect handed to `Tap` at compile time: guard overloads turn the call into an error that names `ThenTap`. The guards are removed in the next release. Effects that produce `null` throw, and effect exceptions propagate; neither combinator catches.
+`Tap` ignores whatever its effect returns, a result included, so an effect whose failure must stop the chain belongs in `ThenTap`. Nothing checks that choice: a `Tap` whose effect returns a result compiles, runs the effect and drops its failure. Earlier versions counted a unit-result effect handed to `Tap` (the veto flavor); such a call is a `ThenTap` now. Effects that produce `null` throw, and effect exceptions propagate; neither combinator catches.
 
 ```csharp
 using Rumrunner0.BackToReality.Suspicious.Monad;

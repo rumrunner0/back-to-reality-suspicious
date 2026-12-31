@@ -293,7 +293,7 @@ public sealed class SuspiciousOfTValueTests
 		Assert.Same(error, failure.Error);
 	}
 
-	/// <summary>Ensures that <c>Tap</c> observes only a value and skips valueless results by reference.</summary>
+	/// <summary>Ensures that <c>Tap</c> observes only a value, ignores a result that the effect returns, and skips valueless results by reference.</summary>
 	[Fact]
 	public void Tap_ObservesValue_AndSkipsValuelessResults()
 	{
@@ -302,6 +302,10 @@ public sealed class SuspiciousOfTValueTests
 
 		Assert.Same(ok, ok.Tap(_ => observed++));
 		Assert.Equal(1, observed);
+
+		// Tap only observes: a result that the effect returns is ignored, a failed one included.
+		Assert.Same(ok, ok.Tap(static _ => Suspicious.Fail(Error.Conflict("Ignored"))));
+		Assert.Same(ok, ok.Tap(static _ => Suspicious.Fail<string>(Error.Conflict("Ignored"))));
 
 		var miss = Suspicious.NoValue<int>();
 		var failure = Suspicious.Fail<int>(Error.Invalid("Value is out of range"));

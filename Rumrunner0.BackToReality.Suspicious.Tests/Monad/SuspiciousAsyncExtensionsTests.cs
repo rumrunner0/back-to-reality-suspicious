@@ -57,7 +57,7 @@ public sealed class SuspiciousAsyncExtensionsTests
 		Assert.Equal(OutcomeKind.Conflict, mapped.Error!.Cause!.Kind);
 	}
 
-	/// <summary>Ensures that the async unit <c>Tap</c> observes any success and skips a failure by reference.</summary>
+	/// <summary>Ensures that the async unit <c>Tap</c> observes any success, ignores a result that the effect returns, and skips a failure by reference.</summary>
 	[Fact]
 	public async Task Tap_Async_ObservesAnySuccess_AndSkipsFailure()
 	{
@@ -66,6 +66,10 @@ public sealed class SuspiciousAsyncExtensionsTests
 
 		Assert.Same(ok, await ok.Tap(() => { observed++; return Task.CompletedTask; }));
 		Assert.Equal(1, observed);
+
+		// Tap only observes: a result that the effect returns is ignored, a failed one included.
+		Assert.Same(ok, await ok.Tap(static () => Task.FromResult(Suspicious.Fail(Error.Conflict("Ignored")))));
+		Assert.Same(ok, await Task.FromResult(ok).Tap(static () => Suspicious.Fail<int>(Error.Conflict("Ignored"))));
 
 		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
 

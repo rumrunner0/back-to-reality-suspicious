@@ -175,7 +175,7 @@ public sealed class SuspiciousTests
 		Assert.Same(failure.Error, failure.Then(static () => Suspicious.Ok(42)).Error);
 	}
 
-	/// <summary>Ensures that <c>Tap</c> observes any success and skips a failure by reference.</summary>
+	/// <summary>Ensures that <c>Tap</c> observes any success, ignores a result that the effect returns, and skips a failure by reference.</summary>
 	[Fact]
 	public void Tap_ObservesAnySuccess_AndSkipsFailure()
 	{
@@ -184,6 +184,10 @@ public sealed class SuspiciousTests
 
 		Assert.Same(ok, ok.Tap(() => observed++));
 		Assert.Equal(1, observed);
+
+		// Tap only observes: a result that the effect returns is ignored, a failed one included.
+		Assert.Same(ok, ok.Tap(static () => Suspicious.Fail(Error.Conflict("Ignored"))));
+		Assert.Same(ok, ok.Tap(static () => Suspicious.Fail<int>(Error.Conflict("Ignored"))));
 
 		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
 

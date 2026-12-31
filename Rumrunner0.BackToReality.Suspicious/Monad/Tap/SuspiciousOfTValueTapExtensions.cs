@@ -4,7 +4,7 @@ using Rumrunner0.BackToReality.SharedExtensions.Exceptions;
 namespace Rumrunner0.BackToReality.Suspicious.Monad;
 
 /// <summary>Tap extensions for <see cref="Suspicious{TValue}" /> — chain-preserving side effects.</summary>
-/// <remarks>An effect here is a side branch. It observes, and nothing it returns can change the result. A result-returning effect is a step of the main flow, and that is <c>ThenTap</c>; for one release, handing one to <c>Tap</c> is a compile-time error (the transitional Tap guards).</remarks>
+/// <remarks>An effect here is a side branch. It observes, and whatever it returns is ignored, a result included. An effect whose failure must stop the chain is a step of the main flow, and that is <c>ThenTap</c>.</remarks>
 public static class SuspiciousOfTValueTapExtensions
 {
 	/// <summary>Runs an <paramref name="effect" /> against the value; this <see cref="Suspicious{TValue}" /> flows through unchanged.</summary>

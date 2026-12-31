@@ -106,7 +106,7 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 	#region Tap and TapError
 
-	/// <summary>Ensures that the async <c>Tap</c> observes only a value and preserves the instance.</summary>
+	/// <summary>Ensures that the async <c>Tap</c> observes only a value, ignores a result that the effect returns, and preserves the instance.</summary>
 	[Fact]
 	public async Task Tap_Async_ObservesValue_AndPreservesInstance()
 	{
@@ -115,6 +115,10 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 		Assert.Same(ok, await ok.Tap(_ => { observed++; return Task.CompletedTask; }));
 		Assert.Equal(1, observed);
+
+		// Tap only observes: a result that the effect returns is ignored, a failed one included.
+		Assert.Same(ok, await ok.Tap(static _ => Task.FromResult(Suspicious.Fail(Error.Conflict("Ignored")))));
+		Assert.Same(ok, await Task.FromResult(ok).Tap(static _ => Suspicious.Fail<string>(Error.Conflict("Ignored"))));
 
 		var miss = Suspicious.NoValue<int>();
 

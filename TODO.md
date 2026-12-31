@@ -36,13 +36,15 @@ After that the separation rests on the two names alone. `Tap` runs a side branch
 
 Not chosen: keeping the guards for good (a wrong `Tap` would never compile, at the price of that code), and deleting them now (the leanest, but an existing `Tap` with a result-returning effect would change its meaning without any error).
 
+Outcome: the guards shipped in `0.15.0` only. They were deleted on 2026-12-31 (`Deleted the Tap guards`), for the release that follows it.
+
 ### The order (agreed 2026-12-30, the fifth step 2026-12-31)
 
 1. A consumer that already carries its own copy of `ThenTap` and of the guards finishes and commits its side. This step is outside this repository. Done 2026-12-30.
 2. Here: the work below, then a release. The work is written and committed (2026-12-31, `Added the ThenTap family` and `Turned the veto Tap into guards`) and released (2026-12-31, `0.15.0`). Done 2026-12-31.
 3. The packages that depend on this one are released against the new version, before the applications move. Done 2026-12-31.
 4. The consumers bump. A consumer that carried its own copy deletes it; its calls do not change, because `ThenTap` and the guards then come from this package.
-5. Here: the next release deletes the guards, once the consumers have moved.
+5. Here: the next release deletes the guards, once the consumers have moved. Done 2026-12-31 (`Deleted the Tap guards`), in the release that also brings `Require` and `Ensure`.
 
 Until step 4 a consumer's own guards stay, because until then they are the only thing that stops a wrong `Tap` there. After step 5 nothing stops one: a `Tap` with a result-returning effect compiles and ignores the failure of the effect.
 
@@ -62,7 +64,7 @@ Until step 4 a consumer's own guards stay, because until then they are the only 
 - [x] Rephrase the doc comments this work wrote so that no en dash, em dash or colon carries a sentence (asked by the owner on 2026-12-31; semicolons stay, a summary stays on one line). Done 2026-12-31 for the `ThenTap` family, the guards, their tests and the doc lines this work changed in older files; the message of the guards follows the same rule. The rule is in `CLAUDE.md`, "Code style".
 - [ ] Rephrase the older doc comments of the package the same way, as a change of its own, if the owner asks for it: about 500 lines in the library, the tests and the demo carry a dash, a colon or a semicolon as structure.
 - [x] Release, with the `/release` skill. Done 2026-12-31: `0.15.0` is published, with the guards in it. Checked the same day: the version restores from the public feed, its assembly is byte for byte the one packed at the release commit, `ThenTap` works from it and a wrong `Tap` is refused.
-- [ ] Delete the guards in the release after `0.15.0`, once the consumers have moved (decided 2026-12-31, see "The guards live for one release").
+- [x] Delete the guards in the release after `0.15.0`, once the consumers have moved (decided 2026-12-31, see "The guards live for one release"). Done 2026-12-31: the four guard files and `SuspiciousTapGuardExtensionsTests` are deleted, the documents are reworded as listed below, and each of the four `Tap` tests now also pins that a result-returning effect is run and ignored.
   - What goes: the four `Suspicious…TapGuardExtensions` files in `Monad/Tap/`, and the test class `SuspiciousTapGuardExtensionsTests`.
   - What is reworded, because it speaks of the guards: the transition sentences of "Side effects" in `README.md`; in `CLAUDE.md`, the guards gotcha, the words about the guards in the code style bullet on the family folders, and the last sentence of the gotcha about choosing the combinator; the last sentence of the remarks of the four `Tap` classes.
   - What stays true and is said in their place: `Tap` ignores whatever its effect returns, a result included.
