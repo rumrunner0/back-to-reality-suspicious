@@ -293,9 +293,9 @@ public sealed class SuspiciousOfTValueTests
 		Assert.Same(error, failure.Error);
 	}
 
-	/// <summary>Ensures that <c>Tap</c> observes only a value, lets a result-returning effect veto, and skips valueless results by reference.</summary>
+	/// <summary>Ensures that <c>Tap</c> observes only a value and skips valueless results by reference.</summary>
 	[Fact]
-	public void Tap_ObservesValue_VetoesOnEffectFailure_AndSkipsValuelessResults()
+	public void Tap_ObservesValue_AndSkipsValuelessResults()
 	{
 		var observed = 0;
 		var ok = Suspicious.Ok(42);
@@ -303,22 +303,10 @@ public sealed class SuspiciousOfTValueTests
 		Assert.Same(ok, ok.Tap(_ => observed++));
 		Assert.Equal(1, observed);
 
-		var vetoed = ok.Tap(static _ => Suspicious.Fail(Error.Unavailable("Storage is down")));
-
-		Assert.Equal(OutcomeKind.Unavailable, vetoed.Outcome);
-		Assert.Same(ok, ok.Tap(static _ => Suspicious.Ok()));
-		Assert.Throws<ArgumentNullException>(() => ok.Tap(static _ => (Suspicious)null!));
-
-		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
-		var kept = Suspicious.Success(partial, 7).Tap(static _ => Suspicious.Ok());
-
-		Assert.Equal(partial, kept.Outcome);
-
 		var miss = Suspicious.NoValue<int>();
 		var failure = Suspicious.Fail<int>(Error.Invalid("Value is out of range"));
 
 		Assert.Same(miss, miss.Tap(_ => observed++));
-		Assert.Same(miss, miss.Tap(static _ => Suspicious.Fail(Error.Invalid("Never runs"))));
 		Assert.Same(failure, failure.Tap(_ => observed++));
 		Assert.Equal(1, observed);
 	}

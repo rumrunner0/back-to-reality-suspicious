@@ -57,20 +57,15 @@ public sealed class SuspiciousAsyncExtensionsTests
 		Assert.Equal(OutcomeKind.Conflict, mapped.Error!.Cause!.Kind);
 	}
 
-	/// <summary>Ensures that the async unit <c>Tap</c> observes any success, vetoes on an effect failure, and skips a failure by reference.</summary>
+	/// <summary>Ensures that the async unit <c>Tap</c> observes any success and skips a failure by reference.</summary>
 	[Fact]
-	public async Task Tap_Async_ObservesAnySuccess_Vetoes_AndSkipsFailure()
+	public async Task Tap_Async_ObservesAnySuccess_AndSkipsFailure()
 	{
 		var observed = 0;
 		var ok = Suspicious.Ok();
 
 		Assert.Same(ok, await ok.Tap(() => { observed++; return Task.CompletedTask; }));
 		Assert.Equal(1, observed);
-
-		var vetoed = await ok.Tap(static () => Task.FromResult<Suspicious>(Error.Conflict("Entity already exists")));
-
-		Assert.Equal(OutcomeKind.Conflict, vetoed.Outcome);
-		Assert.Same(ok, await ok.Tap(static () => Task.FromResult(Suspicious.Ok())));
 
 		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
 

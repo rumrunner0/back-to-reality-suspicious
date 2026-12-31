@@ -175,9 +175,9 @@ public sealed class SuspiciousTests
 		Assert.Same(failure.Error, failure.Then(static () => Suspicious.Ok(42)).Error);
 	}
 
-	/// <summary>Ensures that <c>Tap</c> observes any success, lets a result-returning effect veto, and skips a failure by reference.</summary>
+	/// <summary>Ensures that <c>Tap</c> observes any success and skips a failure by reference.</summary>
 	[Fact]
-	public void Tap_ObservesAnySuccess_VetoesOnEffectFailure_AndSkipsFailure()
+	public void Tap_ObservesAnySuccess_AndSkipsFailure()
 	{
 		var observed = 0;
 		var ok = Suspicious.Ok();
@@ -185,20 +185,9 @@ public sealed class SuspiciousTests
 		Assert.Same(ok, ok.Tap(() => observed++));
 		Assert.Equal(1, observed);
 
-		var vetoed = ok.Tap(static () => Suspicious.Fail(Error.Conflict("Entity already exists")));
-
-		Assert.Equal(OutcomeKind.Conflict, vetoed.Outcome);
-		Assert.Same(ok, ok.Tap(Suspicious.Ok));
-
-		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
-
-		Assert.Same(ok, ok.Tap(() => Suspicious.Success(partial)));
-		Assert.Throws<ArgumentNullException>(() => ok.Tap(static () => (Suspicious)null!));
-
 		var failure = Suspicious.Fail(Error.Invalid("Name is required"));
 
 		Assert.Same(failure, failure.Tap(() => observed++));
-		Assert.Same(failure, failure.Tap(Suspicious.Ok));
 		Assert.Equal(1, observed);
 	}
 

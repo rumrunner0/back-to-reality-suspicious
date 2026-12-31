@@ -122,16 +122,21 @@ var summary =
 ```
 
 ### Side effects
-`Tap` observes a success (on the generic type, the value) and `TapError` observes the error of a failure; the instance flows through by reference, success kind included. The result-returning `Tap` overload is the veto flavor: the effect's failure replaces the result, while the effect's success (and its kind) is discarded. Overload resolution routes result-returning lambdas to the veto flavor by design, because a result that would be ignored is a result that should count. Effects that produce `null` throw, and effect exceptions propagate; `Tap` never catches.
+A chain often needs its result again after an effect. Two combinators keep it, and they differ in whether the effect counts.
+
+`Tap` is a side branch: it observes a success (on the generic type, the value), `TapError` observes the error of a failure, and nothing the effect does can change the result. The instance flows through by reference, success kind included.
 
 `ThenTap` is a step of the main flow that keeps the result. The effect returns a result of its own, a unit one or a generic one: its failure replaces the result, and on its success the source flows through by reference, while whatever the effect produced (its success kind, its value) is discarded. The name says both halves: `Then`, the step counts; `Tap`, the result stays. The effect runs where a `Then` binder would: on any success of the unit type, only on a value of the generic type.
+
+`Tap` ignores whatever its effect returns, a result included, so an effect whose failure must stop the chain belongs in `ThenTap`. For the transition from earlier versions, where a `Tap` with a unit-result effect counted, this release refuses a result-returning effect handed to `Tap` at compile time: guard overloads turn the call into an error that names `ThenTap`. The guards are removed in the next release. Effects that produce `null` throw, and effect exceptions propagate; neither combinator catches.
 
 ```csharp
 using Rumrunner0.BackToReality.Suspicious.Monad;
 
 var charged = this.CreateInvoice(order)
-	.Tap(invoice => this._logger.Log($"Invoice {invoice.Id} created")) // A pure observation.
-	.Tap(invoice => this.Charge(invoice))                              // The veto flavor: a failed charge replaces the result.
+	.Tap(invoice => this._logger.Log($"Invoice {invoice.Id} created")) // A side branch: a pure observation.
+	.ThenTap(invoice => this.Charge(invoice))                          // A step that counts: a failed charge replaces the result.
+	.ThenTap(invoice => this._invoices.Save(invoice))                  // The same with a value: the stored entity is dropped, the invoice flows on.
 	.TapError(error => this._metrics.Increment("invoice.failed"));
 ```
 
@@ -191,10 +196,10 @@ The pipeline surface has a `Task`-based mirror under the same names: sync and as
 ```csharp
 using Rumrunner0.BackToReality.Suspicious.Monad;
 
-var line = await this.CheckQuota()                              // Task<Suspicious>
-	.Then(() => this.LoadProfile(id))                           // An async binder without an await in between.
-	.Map(profile => profile.Name)                               // A sync mapper on a task source.
-	.Tap((name, ct) => this.Audit(name, ct), cancellationToken) // The token flows into the effect.
+var line = await this.CheckQuota()                                  // Task<Suspicious>
+	.Then(() => this.LoadProfile(id))                               // An async binder without an await in between.
+	.Map(profile => profile.Name)                                   // A sync mapper on a task source.
+	.ThenTap((name, ct) => this.Audit(name, ct), cancellationToken) // The token flows into the effect.
 	.Match(onValue: name => $"Hi, {name}", onError: error => $"No: {error.Description}");
 ```
 

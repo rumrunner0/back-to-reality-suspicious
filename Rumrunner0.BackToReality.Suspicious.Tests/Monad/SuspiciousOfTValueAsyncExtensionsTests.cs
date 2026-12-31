@@ -106,25 +106,15 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 	#region Tap and TapError
 
-	/// <summary>Ensures that the async <c>Tap</c> observes only a value, vetoes on an effect failure, and preserves the instance otherwise.</summary>
+	/// <summary>Ensures that the async <c>Tap</c> observes only a value and preserves the instance.</summary>
 	[Fact]
-	public async Task Tap_Async_ObservesValue_Vetoes_AndPreservesInstance()
+	public async Task Tap_Async_ObservesValue_AndPreservesInstance()
 	{
 		var observed = 0;
 		var ok = Suspicious.Ok(42);
 
 		Assert.Same(ok, await ok.Tap(_ => { observed++; return Task.CompletedTask; }));
 		Assert.Equal(1, observed);
-
-		var vetoed = await ok.Tap(static _ => Task.FromResult<Suspicious>(Error.Unavailable("Storage is down")));
-
-		Assert.Equal(OutcomeKind.Unavailable, vetoed.Outcome);
-		Assert.Same(ok, await ok.Tap(static _ => Task.FromResult(Suspicious.Ok())));
-
-		var partial = OutcomeKind.Custom("partial", 150, OutcomeSide.Any);
-		var kept = await Suspicious.Success(partial, 7).Tap(static _ => Task.FromResult(Suspicious.Ok()));
-
-		Assert.Equal(partial, kept.Outcome);
 
 		var miss = Suspicious.NoValue<int>();
 

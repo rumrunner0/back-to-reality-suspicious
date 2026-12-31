@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Rumrunner0.BackToReality.Suspicious.Monad;
 
 /// <summary>A checkout pipeline — one expression weaving unit and generic binds, a map, taps and error enrichment.</summary>
-/// <remarks>Inventory (unit precondition) → reservation (unit→generic) → pricing (generic→generic) → discount (map) → charge (tap — a void-like step that can veto) → telemetry (tap-error) → enrichment → boundary.</remarks>
+/// <remarks>Inventory (unit precondition) → reservation (unit→generic) → pricing (generic→generic) → discount (map) → charge (then-tap, a void-like step of the main flow that keeps the invoice) → telemetry (tap-error) → enrichment → boundary.</remarks>
 internal static class OrderCheckout
 {
 	/// <summary>Stock by SKU.</summary>
@@ -42,11 +42,12 @@ internal static class OrderCheckout
 			// map — transforms the value (a bulk discount); the rails stay untouched
 			.Map(static invoice => invoice.Total > 100m ? invoice with { Total = invoice.Total * 0.95m } : invoice)
 
-			// tap (the veto flavor): Charge is void-like — its success carries nothing, but
-			// the receipt still needs the invoice. Tap runs the effect and, on its success,
-			// lets the ORIGINAL result flow through; a failed charge replaces it instead.
+			// then-tap: Charge is void-like — its success carries nothing, but the receipt
+			// still needs the invoice. ThenTap runs the effect as a step of the main flow and,
+			// on its success, lets the ORIGINAL result flow through; a failed charge replaces
+			// it instead. (Tap only observes — it could not let a failed charge stop the chain.)
 			// (Hand-rolled, this is .Then(i => Charge(i, balance).Then(() => Suspicious.Ok(i))).)
-			.Tap(invoice => Charge(invoice, balance))
+			.ThenTap(invoice => Charge(invoice, balance))
 
 			// tap-error: observes the failure rail without touching it — telemetry mid-chain,
 			// BEFORE enrichment, so the raw kind is what gets logged.

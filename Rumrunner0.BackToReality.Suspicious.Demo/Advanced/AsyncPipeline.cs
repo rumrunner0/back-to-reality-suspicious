@@ -62,8 +62,8 @@ internal static class AsyncPipeline
 			// a sync map on a task source
 			.Map(static profile => profile.ToUpperInvariant(), cancellationToken)
 
-			// a token-receiving veto tap — the token flows into the effect
-			.Tap((profile, ct) => Audit(profile, ct), cancellationToken)
+			// a token-receiving then-tap — the audit is a step of the main flow, and the token flows into the effect
+			.ThenTap((profile, ct) => Audit(profile, ct), cancellationToken)
 
 			// telemetry on the failure rail, before the boundary
 			.TapError(static e => Console.WriteLine($"(TapError logs: {e.Kind})"), cancellationToken)
@@ -101,7 +101,7 @@ internal static class AsyncPipeline
 			: Suspicious.Fail<string>(Error.NoValue($"No profile for '{handle}'"));
 	}
 
-	/// <summary>Audits the access — a token-receiving void-like step that can veto.</summary>
+	/// <summary>Audits the access. It is a token-receiving void-like step of the main flow.</summary>
 	/// <param name="profile">The profile.</param>
 	/// <param name="cancellationToken">The cancellation token.</param>
 	/// <returns>A task with an <c>ok</c> result.</returns>
