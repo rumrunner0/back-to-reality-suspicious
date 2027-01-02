@@ -239,7 +239,7 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 	#region Require and Ensure
 
-	/// <summary>Ensures that the task-source <c>Require</c> turns a success without a value into a failure with the given error, keeps a value by reference, and honors the token.</summary>
+	/// <summary>Ensures that the task-source <c>Require</c> turns a success without a value into a failure with the given error, keeps a value by reference, and lets the cancellation of its source through.</summary>
 	[Fact]
 	public async Task Require_OnTask_TurnsValuelessSuccessIntoFailure_AndKeepsValue()
 	{
@@ -252,9 +252,10 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 
 		Assert.Same(ok, await Task.FromResult(ok).Require(error));
 
-		var canceled = new CancellationToken(canceled: true);
+		// Require takes no token of its own. A canceled source stays canceled.
+		var canceled = Task.FromCanceled<Suspicious<int>>(new CancellationToken(canceled: true));
 
-		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).Require(error, canceled));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled.Require(error));
 		Assert.ThrowsAny<ArgumentException>(() => { _ = Task.FromResult(ok).Require(null!); });
 	}
 
@@ -283,7 +284,21 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 		Assert.Equal(0, invocations);
 	}
 
-	/// <summary>Ensures that the async <c>Ensure</c> gates the rule with the token, passes the token into a token-receiving rule, and faults on a null product.</summary>
+	/// <summary>Ensures that <c>Ensure</c> with a sync rule on a task takes no token, lets the cancellation of its source through, and does not run the rule then.</summary>
+	[Fact]
+	public async Task Ensure_OnTask_SyncRule_PropagatesCancellationOfTheSource_WithoutRunningTheRule()
+	{
+		var error = Error.Invalid("Must be at least 18");
+		var canceled = Task.FromCanceled<Suspicious<int>>(new CancellationToken(canceled: true));
+		var invocations = 0;
+
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled.Ensure(_ => { invocations++; return true; }, error));
+		Assert.Equal(0, invocations);
+
+		Assert.ThrowsAny<ArgumentException>(() => { _ = Task.FromResult(Suspicious.Ok(42)).Ensure((Func<int, bool>)null!, error); });
+	}
+
+	/// <summary>Ensures that the async <c>Ensure</c> gates an async rule with the token, passes the token into a token-receiving rule, and faults on a null product.</summary>
 	[Fact]
 	public async Task Ensure_Async_GatesWithTheToken_PassesIt_AndFaultsOnNullProduct()
 	{
@@ -293,7 +308,7 @@ public sealed class SuspiciousOfTValueAsyncExtensionsTests
 		var invocations = 0;
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ok.Ensure(_ => { invocations++; return Task.FromResult(true); }, error, canceled));
-		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).Ensure(_ => { invocations++; return true; }, error, canceled));
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.FromResult(ok).Ensure(_ => { invocations++; return Task.FromResult(true); }, error, canceled));
 		Assert.Equal(0, invocations);
 
 		// A short-circuiting result never reaches the rule or the token.

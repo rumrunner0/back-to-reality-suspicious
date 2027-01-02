@@ -68,15 +68,13 @@ public static class SuspiciousOfTValueAsyncEnsureExtensions
 	/// <param name="source">The source task.</param>
 	/// <param name="rule">The rule; it holds when it returns <c>true</c>.</param>
 	/// <param name="error">The error of the failure.</param>
-	/// <param name="cancellationToken">The cancellation token; checked after the <paramref name="source" /> completes.</param>
 	/// <typeparam name="TValue">The value type.</typeparam>
 	/// <returns>A task with a failed <see cref="Suspicious{TValue}" /> carrying the <paramref name="error" />, or the unchanged result.</returns>
 	public static Task<Suspicious<TValue>> Ensure<TValue>
 	(
 		this Task<Suspicious<TValue>> source,
 		Func<TValue, bool> rule,
-		Error error,
-		CancellationToken cancellationToken = default
+		Error error
 	)
 	where TValue : notnull
 	{
@@ -84,13 +82,11 @@ public static class SuspiciousOfTValueAsyncEnsureExtensions
 		ArgumentExceptionExtensions.ThrowIfNull(rule);
 		ArgumentExceptionExtensions.ThrowIfNull(error);
 
-		return Core(source, rule, error, cancellationToken);
+		return Core(source, rule, error);
 
-		static async Task<Suspicious<TValue>> Core(Task<Suspicious<TValue>> source, Func<TValue, bool> rule, Error error, CancellationToken cancellationToken)
+		static async Task<Suspicious<TValue>> Core(Task<Suspicious<TValue>> source, Func<TValue, bool> rule, Error error)
 		{
 			var result = await source.ConfigureAwait(false);
-			cancellationToken.ThrowIfCancellationRequested();
-
 			return result.Ensure(rule, error);
 		}
 	}

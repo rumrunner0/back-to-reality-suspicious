@@ -51,7 +51,7 @@ Not chosen: keeping the guards for good (a wrong `Tap` would never compile, at t
 
 ## `Require` and `Ensure`
 
-Decided, written and released 2026-12-31 (`0.16.0`).
+Decided, written and released 2026-12-31 (`0.16.0`). Two of the forms lost their token on 2027-01-01, see "The token left the forms that do no work".
 
 Two links that a consumer carried as its own copy moved here, with the forms a family of this package needs.
 
@@ -61,7 +61,7 @@ Two links that a consumer carried as its own copy moved here, with the forms a f
 ### The decisions (2026-12-31, the owner's)
 
 - The forms cover the sources with a value only. `Require` has two, on a plain result and on a task of one. `Ensure` has six, on the same two sources with a sync rule, an async rule and an async rule that receives the token. A unit result has no value to require or to check, so it gets neither.
-- The task-source forms take the optional trailing token like every task-source member, also where the form itself does no work a token could stop.
+- The task-source forms take the optional trailing token like every task-source member, also where the form itself does no work a token could stop. Changed on 2027-01-01: the two forms that do no work take none, see "The token left the forms that do no work".
 - The error is a ready `Error`, as the consumer's copy had it. There is no factory form and no default error.
 - They are two families, `Monad/Require/` and `Monad/Ensure/`.
 
@@ -71,3 +71,25 @@ Two links that a consumer carried as its own copy moved here, with the forms a f
 - [x] Tests: two for the plain result (`Require_TurnsValuelessSuccessIntoFailure_AndKeepsValueAndFailure`, `Ensure_ChecksRuleOnlyOnValue_FailsOnBrokenRule_AndKeepsInstance`) and three for the task and async forms, the token and the `null` rule among them. Done 2026-12-31.
 - [x] `README.md` ("Chaining results"), `CLAUDE.md` (the surface, the folders, a gotcha, the absent list) and two lines of the Essentials demo (`MissOnEitherRail`, `ChainingResults`). Done 2026-12-31.
 - [x] Release, with the `/release` skill. Done 2026-12-31: `0.16.0` is published, with `Require` and `Ensure` in it and without the guards.
+
+### The token left the forms that do no work (decided 2027-01-01, the owner's)
+
+`0.16.0` gave every task-source form of the two links the optional trailing token, like every task-source member. One day of use in a consumer showed what that costs. The consumer writes `Require` and `Ensure` without a token on purpose, and its IDE marked every such call, 26 of them, with the inspection for a method that supports cancellation.
+
+The rule since then: a form takes the token only when its rule is async.
+
+- `Require` on a task and `Ensure` with a sync rule on a task lost the parameter. Neither does work that a token could stop: `Require` looks at the result, and a sync rule is a condition over a value in memory. The check between steps is not lost, because the step before and the step after take the token.
+- The `Ensure` forms with an async rule stay as they were, on a plain result and on a task, with the optional token and with the shape whose rule receives it. An async rule is asynchronous work of the caller, so the link gates it with the token like every async step.
+
+Considered and set aside the same day: taking the token out of every form, the async rule included. It was written and tested, and it works, because a rule can capture the token of its caller. It was dropped because it deletes the shape whose rule receives the token, so a method that takes a token could no longer be passed by name, and because it makes the async `Ensure` the one async step of the package without a gate.
+
+It is a BREAKING change for two members. A call that passes a token to `Require` or to an `Ensure` with a sync rule no longer compiles, and an assembly compiled against `0.16.0` that calls one of the two has to be compiled again. A call without a token compiles as it is.
+
+A side effect, for the better: a rule that only throws, `.Ensure(_ => throw …, error)`, was ambiguous on a task in `0.16.0`, between the sync and the async form. Now it picks the sync form on every source, because the async form has a parameter to fill in.
+
+### The work of the removal
+
+- [x] Remove the parameter from the two forms. Done 2027-01-01. Two documented members changed and nothing else; the count stays 339. Checked against the published `0.16.0` with one program compiled against both: in 187 combinations (every form called without a token, every state of the source, a plain result and a completed, delayed, faulted and canceled task, rules that hold, break, throw, fault, cancel and give `null`, and every missing argument) the two give the same, down to the instance that flows through and the place where an exception lands. Checked by compiling: 15 calls without a token compile against both, a token handed to either of the two forms is refused, and the seven calls that hand a token to an async rule, or use a rule that receives it, compile as before. Checked with the inspection of the IDE, run from the command line: a consumer with 26 calls, none of which passes a token, had 26 findings with `0.16.0` and has none now. It builds without a change and answers its 105 recorded calls the same. An `Ensure` with an async rule that is written without the token is still marked, which is meant: there the token does something.
+- [x] Tests. Done 2027-01-01, 148, one more than before. `Require_OnTask_TurnsValuelessSuccessIntoFailure_AndKeepsValue` pins that the cancellation of the source passes through, the new `Ensure_OnTask_SyncRule_PropagatesCancellationOfTheSource_WithoutRunningTheRule` pins the same for a sync rule, and `Ensure_Async_GatesWithTheToken_PassesIt_AndFaultsOnNullProduct` gates an async rule on a task where it gated a sync one.
+- [x] `README.md` ("Chaining results" and the paragraph about the async mirror) and `CLAUDE.md` (the overview, the gotcha about `Require` and `Ensure`, the absent list). Done 2027-01-01. The demo needed nothing: it passes no token to either.
+- [ ] Release, with the `/release` skill. The change is breaking, so the version is the next minor one.
